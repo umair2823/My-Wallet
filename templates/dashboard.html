@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Wallet</title>
+  <style>
+    :root { --accent:#2563eb; --danger:#dc2626; --ok:#16a34a; --bg:#f1f5f9; --card:#fff; }
+    * { box-sizing:border-box; }
+    body { font-family:-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); margin:0; color:#0f172a; }
+    .container { max-width:860px; margin:0 auto; padding:24px; }
+    .card { background:var(--card); border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+    h1, h2 { margin-top:0; }
+    .balance { font-size:34px; font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+    input, select { width:100%; padding:10px; margin:6px 0 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+    button { background:var(--accent); color:#fff; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-size:14px; }
+    button.secondary { background:#475569; }
+    button.danger { background:var(--danger); }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #e2e8f0; }
+    th { color:#475569; font-size:12px; text-transform:uppercase; }
+    .badge { padding:2px 8px; border-radius:999px; font-size:12px; }
+    .ok { background:#dcfce7; color:var(--ok); }
+    .err { background:#fee2e2; color:var(--danger); }
+    .msg { padding:10px; border-radius:8px; margin:10px 0; display:none; }
+    .msg.show { display:block; }
+    .filter { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; align-items:end; }
+    .row { display:flex; justify-content:space-between; align-items:center; }
+    .pager button { margin-right:8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- DASHBOARD -->
+    <div id="dashView">
+      <div class="card">
+        <div class="row">
+          <h1>My Wallet</h1>
+          <div>
+            <span id="userName"></span>
+            <button class="danger" onclick="logout()">Logout</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="badge ok" id="walletStatus"></div>
+            <div class="balance" id="walletBalance">--</div>
+            <div class="badge" id="walletId"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Deposit</h2>
+          <input id="depositAmount" type="number" step="0.01" min="0.01" placeholder="amount">
+          <button onclick="deposit()">Deposit</button>
+        </div>
+        <div class="card">
+          <h2>Withdraw</h2>
+          <input id="withdrawAmount" type="number" step="0.01" min="0.01" placeholder="amount">
+          <button class="secondary" onclick="withdraw()">Withdraw</button>
+        </div>
+        <div class="card">
+          <h2>Transfer</h2>
+          <input id="transferTo" type="text" placeholder="destination wallet ID">
+          <input id="transferAmount" type="number" step="0.01" min="0.01" placeholder="amount">
+          <button onclick="transfer()">Transfer</button>
+        </div>
+      </div>
+
+      <div id="dashMsg" class="msg"></div>
+
+      <div class="card">
+        <div class="row">
+          <h2>Transaction History</h2>
+        </div>
+        <div class="filter">
+          <input id="fReference" placeholder="reference search">
+          <select id="fType">
+            <option value="">All types</option>
+            <option>DEPOSIT</option>
+            <option>WITHDRAWAL</option>
+            <option>TRANSFER</option>
+          </select>
+          <select id="fStatus">
+            <option value="">All statuses</option>
+            <option>COMPLETED</option>
+            <option>PENDING</option>
+            <option>FAILED</option>
+            <option>CANCELLED</option>
+          </select>
+          <button class="secondary" onclick="loadTransactions(1)">Apply filters</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Reference</th><th>Type</th><th>Amount</th><th>Status</th><th>From</th><th>To</th><th>Date</th></tr>
+          </thead>
+          <tbody id="txRows"></tbody>
+        </table>
+        <div class="pager" style="margin-top:12px">
+          <button class="secondary" onclick="loadTransactions(page-1)" id="prevBtn">Prev</button>
+          <span id="pageInfo"></span>
+          <button class="secondary" onclick="loadTransactions(page+1)" id="nextBtn">Next</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+const API = '/api/';
+let token = localStorage.getItem('token') || null;
+let wallet = null;
+let page = 1;
+let pageSize = 20;
+
+async function api(method, url, body, headers = {}) {
+  const opts = { method, headers: { 'Content-Type': 'application/json', ...headers } };
+  if (token) opts.headers['Authorization'] = 'Token ' + token;
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.message || Object.values(data)[0] || 'Request failed');
+  return data;
+}
+
+function showMsg(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'msg show ' + (ok ? 'ok' : 'err');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function logout() {
+  localStorage.removeItem('token');
+  window.location.href = '/login/';
+}
+
+async function init() {
+  if (!token) { window.location.href = '/login/'; return; }
+  try {
+    const me = await api('GET', 'wallet/');
+    wallet = me;
+    document.getElementById('userName').textContent = me.user ? me.user : '';
+    document.getElementById('walletBalance').textContent = me.balance + ' ' + me.currency;
+    document.getElementById('walletStatus').textContent = me.status;
+    document.getElementById('walletId').textContent = 'ID: ' + me.id;
+    loadTransactions(1);
+  } catch (e) {
+    if (e.message.includes('credentials') || e.message.includes('not authenticated')) logout();
+    else showMsg('dashMsg', e.message, false);
+  }
+}
+
+async function deposit() {
+  try {
+    await api('POST', 'wallet/deposit/', { amount: document.getElementById('depositAmount').value });
+    showMsg('dashMsg', 'Deposit successful', true); init();
+  } catch (e) { showMsg('dashMsg', e.message, false); }
+}
+async function withdraw() {
+  try {
+    await api('POST', 'wallet/withdraw/', { amount: document.getElementById('withdrawAmount').value });
+    showMsg('dashMsg', 'Withdrawal successful', true); init();
+  } catch (e) { showMsg('dashMsg', e.message, false); }
+}
+async function transfer() {
+  try {
+    await api('POST', 'wallet/transfer/', {
+      destination_wallet_id: document.getElementById('transferTo').value,
+      amount: document.getElementById('transferAmount').value,
+    });
+    showMsg('dashMsg', 'Transfer successful', true); init();
+  } catch (e) { showMsg('dashMsg', e.message, false); }
+}
+
+async function loadTransactions(p) {
+  page = p;
+  const params = new URLSearchParams({
+    page, page_size: pageSize,
+    reference: document.getElementById('fReference').value,
+    type: document.getElementById('fType').value,
+    status: document.getElementById('fStatus').value,
+  });
+  try {
+    const data = await api('GET', 'wallet/transactions/?' + params);
+    document.getElementById('txRows').innerHTML = data.results.map(t => `
+      <tr>
+        <td>${t.reference}</td><td>${t.type}</td><td>${t.amount} ${t.currency}</td>
+        <td><span class="badge ${t.status === 'COMPLETED' ? 'ok' : 'err'}">${t.status}</span></td>
+        <td>${t.source_wallet_id ? t.source_wallet_id.slice(0,8) : '-'}</td>
+        <td>${t.destination_wallet_id ? t.destination_wallet_id.slice(0,8) : '-'}</td>
+        <td>${new Date(t.created_at).toLocaleString()}</td>
+      </tr>`).join('');
+    document.getElementById('pageInfo').textContent = `Page ${data.page}`;
+    document.getElementById('prevBtn').disabled = !data.previous;
+    document.getElementById('nextBtn').disabled = !data.next;
+  } catch (e) { showMsg('dashMsg', e.message, false); }
+}
+
+if (token) init();
+</script>
+</body>
+</html>
