@@ -1,69 +1,81 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Digital Wallet</title>
-  <style>
-    :root { --accent:#2563eb; --danger:#dc2626; --ok:#16a34a; --bg:#f1f5f9; --card:#fff; }
-    * { box-sizing:border-box; }
-    body { font-family:-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); margin:0; color:#0f172a; }
-    .container { max-width:860px; margin:0 auto; padding:24px; }
-    .card { background:var(--card); border-radius:12px; padding:20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-    h1, h2 { margin-top:0; }
-    .balance { font-size:34px; font-weight:700; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
-    input, select { width:100%; padding:10px; margin:6px 0 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
-    button { background:var(--accent); color:#fff; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-size:14px; }
-    button.secondary { background:#475569; }
-    button.danger { background:var(--danger); }
-    table { width:100%; border-collapse:collapse; font-size:14px; }
-    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #e2e8f0; }
-    th { color:#475569; font-size:12px; text-transform:uppercase; }
-    .badge { padding:2px 8px; border-radius:999px; font-size:12px; }
-    .ok { background:#dcfce7; color:var(--ok); }
-    .err { background:#fee2e2; color:var(--danger); }
-    .msg { padding:10px; border-radius:8px; margin:10px 0; display:none; }
-    .msg.show { display:block; }
-    .filter { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; align-items:end; }
-    .row { display:flex; justify-content:space-between; align-items:center; }
-    .pager button { margin-right:8px; }
-  </style>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
+  <div class="deco">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
   <div class="container">
+
+    <nav class="topbar">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="url(#gradstroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <defs>
+            <linearGradient id="gradstroke" x1="0" y1="0" x2="24" y2="24">
+              <stop stop-color="#38bdf8"/><stop offset=".5" stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/>
+            </linearGradient>
+          </defs>
+          <rect x="2" y="6" width="20" height="13" rx="2.5"/>
+          <path d="M16 12h.01M2 9h20"/>
+        </svg>
+        <span>Wallet<span class="grad-text">X</span></span>
+      </div>
+      <div class="topbar-user">
+        <span class="user-chip" id="userName"></span>
+        <button class="danger" onclick="logout()">Logout</button>
+      </div>
+    </nav>
 
     <!-- DASHBOARD -->
     <div id="dashView">
-      <div class="card">
+
+      <div class="card hero">
         <div class="row">
           <h1>My Wallet</h1>
-          <div>
-            <span id="userName"></span>
-            <button class="danger" onclick="logout()">Logout</button>
-          </div>
+          <span class="badge ok" id="walletStatus"></span>
         </div>
-        <div class="row">
-          <div>
-            <div class="badge ok" id="walletStatus"></div>
-            <div class="balance" id="walletBalance">--</div>
-            <div class="badge" id="walletId"></div>
-          </div>
-        </div>
+        <div class="balance-label">Available Balance</div>
+        <div class="balance" id="walletBalance">--</div>
+        <div class="badge subtle" id="walletId" style="margin-top:10px"></div>
       </div>
 
       <div class="grid">
-        <div class="card">
+        <div class="card action-card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/>
+            </svg>
+          </div>
           <h2>Deposit</h2>
           <input id="depositAmount" type="number" step="0.01" min="0.01" placeholder="amount">
           <button onclick="deposit()">Deposit</button>
         </div>
-        <div class="card">
+        <div class="card action-card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 21h16"/>
+            </svg>
+          </div>
           <h2>Withdraw</h2>
           <input id="withdrawAmount" type="number" step="0.01" min="0.01" placeholder="amount">
           <button class="secondary" onclick="withdraw()">Withdraw</button>
         </div>
-        <div class="card">
+        <div class="card action-card">
+          <div class="card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h10"/><path d="m11 4 3 3-3 3"/><path d="M20 17H10"/><path d="m13 14-3 3 3 3"/>
+            </svg>
+          </div>
           <h2>Transfer</h2>
           <input id="transferTo" type="text" placeholder="destination wallet ID">
           <input id="transferAmount" type="number" step="0.01" min="0.01" placeholder="amount">
@@ -100,7 +112,7 @@
           </thead>
           <tbody id="txRows"></tbody>
         </table>
-        <div class="pager" style="margin-top:12px">
+        <div class="pager">
           <button class="secondary" onclick="loadTransactions(page-1)" id="prevBtn">Prev</button>
           <span id="pageInfo"></span>
           <button class="secondary" onclick="loadTransactions(page+1)" id="nextBtn">Next</button>
